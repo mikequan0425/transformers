@@ -494,7 +494,14 @@ class Qwen3_5GatedDeltaNet(nn.Module):
 
         self.causal_conv1d_fn = causal_conv1d_fn
         self.causal_conv1d_update = causal_conv1d_update or torch_causal_conv1d_update
-        self.chunk_gated_delta_rule = chunk_gated_delta_rule or torch_chunk_gated_delta_rule
+        # self.chunk_gated_delta_rule = chunk_gated_delta_rule or torch_chunk_gated_delta_rule
+        try:
+            from mojo_opset_ext import mojo_chunk_gated_delta_rule
+            self.chunk_gated_delta_rule = mojo_chunk_gated_delta_rule
+            print(f"patch chunk_gated_delta_rule to mojo_chunk_gated_delta_rule success")
+        except Exception as e:
+            print("mojo_opset_ext is not installed, falling back to torch_chunk_gated_delta_rule")
+            self.chunk_gated_delta_rule = chunk_gated_delta_rule or torch_chunk_gated_delta_rule
         self.recurrent_gated_delta_rule = fused_recurrent_gated_delta_rule or torch_recurrent_gated_delta_rule
 
         if not is_fast_path_available:
@@ -941,7 +948,8 @@ class Qwen3_5VisionPatchEmbed(nn.Module):
         hidden_states = hidden_states.view(
             -1, self.in_channels, self.temporal_patch_size, self.patch_size, self.patch_size
         )
-        hidden_states = self.proj(hidden_states.to(dtype=target_dtype)).view(-1, self.embed_dim)
+        # hidden_states = self.proj(hidden_states.to(dtype=target_dtype)).view(-1, self.embed_dim)
+        hidden_states = torch.empty([hidden_states.shape[0], self.embed_dim], dtype=target_dtype, device=hidden_states.device)
         return hidden_states
 
 
