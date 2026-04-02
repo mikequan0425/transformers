@@ -494,14 +494,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
 
         self.causal_conv1d_fn = causal_conv1d_fn
         self.causal_conv1d_update = causal_conv1d_update or torch_causal_conv1d_update
-        # self.chunk_gated_delta_rule = chunk_gated_delta_rule or torch_chunk_gated_delta_rule
-        try:
-            from mojo_opset_ext import mojo_chunk_gated_delta_rule
-            self.chunk_gated_delta_rule = mojo_chunk_gated_delta_rule
-            print(f"patch chunk_gated_delta_rule to mojo_chunk_gated_delta_rule success")
-        except Exception as e:
-            print("mojo_opset_ext is not installed, falling back to torch_chunk_gated_delta_rule")
-            self.chunk_gated_delta_rule = chunk_gated_delta_rule or torch_chunk_gated_delta_rule
+        self.chunk_gated_delta_rule = self.load_chunk_gated_delta_rule()
         self.recurrent_gated_delta_rule = fused_recurrent_gated_delta_rule or torch_recurrent_gated_delta_rule
 
         if not is_fast_path_available:
@@ -515,6 +508,17 @@ class Qwen3_5GatedDeltaNet(nn.Module):
         self.in_proj_z = nn.Linear(self.hidden_size, self.value_dim, bias=False)
         self.in_proj_b = nn.Linear(self.hidden_size, self.num_v_heads, bias=False)
         self.in_proj_a = nn.Linear(self.hidden_size, self.num_v_heads, bias=False)
+
+    def load_chunk_gated_delta_rule(self):
+        try:
+            from verl.models.transformers.chunk_gated_delta_rule import chunk_gated_delta_rule
+            return chunk_gated_delta_rule
+        except ImportError:
+            try:
+                from mojo_opset_ext import mojo_chunk_gated_delta_rule
+                return mojo_chunk_gated_delta_rule
+            except ImportError:
+                return torch_chunk_gated_delta_rule
 
     def forward(
         self,

@@ -520,13 +520,13 @@ class Qwen3_5MoeGatedDeltaNet(nn.Module):
                 return mojo_chunk_gated_delta_rule
             except ImportError:
                 return torch_chunk_gated_delta_rule
+                
     def forward(
         self,
         hidden_states: torch.Tensor,
         cache_params: Qwen3_5MoeDynamicCache | None = None,
         cache_position: torch.LongTensor | None = None,
         attention_mask: torch.Tensor | None = None,
-        # cu_seq_lens_q: torch.Tensor | None = None,
     ):
         hidden_states = apply_mask_to_padding_states(hidden_states, attention_mask)
 
@@ -947,12 +947,6 @@ class Qwen3_5MoeDecoderLayer(GradientCheckpointingLayer):
 
         hidden_states = self.input_layernorm(hidden_states)
 
-        cu_seq_lens_q = kwargs.get("cu_seq_lens_q", None)
-        assert cu_seq_lens_q is not None, (
-            "cu_seq_lens_q must be provided to support varlen Flash Linear Attention, varlen Conv1D,"
-            "and to remove the full Flash Attention CPU-GPU sync."
-        )
-
         # Token Mixer
         if self.layer_type == "linear_attention":
             hidden_states = self.linear_attn(
@@ -960,7 +954,6 @@ class Qwen3_5MoeDecoderLayer(GradientCheckpointingLayer):
                 cache_params=past_key_values,
                 cache_position=cache_position,
                 attention_mask=attention_mask,
-                cu_seq_lens_q=cu_seq_lens_q,
             )
         elif self.layer_type == "full_attention":
             # Self Attention
