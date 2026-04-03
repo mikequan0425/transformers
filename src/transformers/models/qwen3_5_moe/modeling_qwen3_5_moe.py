@@ -1028,7 +1028,7 @@ class Qwen3_5MoeVisionMLP(nn.Module):
     def forward(self, hidden_state):
         return self.linear_fc2(self.act_fn(self.linear_fc1(hidden_state)))
 
-
+@torch.no_grad()
 class Qwen3_5MoeVisionPatchEmbed(nn.Module):
     def __init__(self, config) -> None:
         super().__init__()
@@ -1040,13 +1040,16 @@ class Qwen3_5MoeVisionPatchEmbed(nn.Module):
         kernel_size = [self.temporal_patch_size, self.patch_size, self.patch_size]
         self.proj = nn.Conv3d(self.in_channels, self.embed_dim, kernel_size=kernel_size, stride=kernel_size, bias=True)
 
+        # for param in self.proj.parameters():
+        #     param.requires_grad = False
+
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
         target_dtype = self.proj.weight.dtype
         hidden_states = hidden_states.view(
             -1, self.in_channels, self.temporal_patch_size, self.patch_size, self.patch_size
         )
         # hidden_states = self.proj(hidden_states.to(dtype=target_dtype)).view(-1, self.embed_dim)
-        hidden_states = torch.empty([hidden_states.shape[0], self.embed_dim], dtype=target_dtype, device=hidden_states.device)
+        hidden_states = torch.randn([hidden_states.shape[0], self.embed_dim], dtype=target_dtype, device=hidden_states.device)
         return hidden_states
 
 
